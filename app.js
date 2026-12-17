@@ -123,7 +123,7 @@ function renderList() {
   const scopeW = ALL.filter(w => inScope(w, listScope));
   const k = scopeW.filter(w => D.known[w.id]).length, pct = scopeW.length ? Math.round(k / scopeW.length * 100) : 0;
   const c = chOf(listScope);
-  $('#heroEyebrow').textContent = c ? `${c.name} · ${c.title}` : '2과 · 4과 · 6과 · 숫자읽기 프린트';
+  $('#heroEyebrow').textContent = c ? `${c.name} · ${c.title}` : '2과 · 4과 · 6과 · 취미활동 · 숫자읽기 프린트';
   $('#heroTitle').innerHTML = c ? `<span class="zh">${esc(c.title)}</span>` : '전체 단어';
   $('#ringFg').style.strokeDasharray = `${pct} 100`; $('#ringFg').style.stroke = c ? c.color : 'var(--acc)';
   $('#ringLabel').textContent = pct + '%';

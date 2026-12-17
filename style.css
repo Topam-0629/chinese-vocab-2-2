@@ -4,7 +4,8 @@
   --acc:#d4ff3a; --acc2:#ff5a3c; --ch2:#ff7a59; --ch4:#4fd1ff; --ch6:#c38bff; --num:#ffd23f;
   --r:18px;
   --ko:'LINE Seed KR','Pretendard',system-ui,sans-serif;
-  --zh:'Noto Sans SC','PingFang SC','Hiragino Sans GB',sans-serif;
+  --zh:'LXGW WenKai','Kaiti SC','STKaiti','KaiTi',serif;
+  --zhlogo:'Noto Sans SC','PingFang SC',sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
@@ -24,7 +25,7 @@ button{cursor:pointer;border:0;background:none}
 /* gate */
 .gate{position:relative;z-index:1;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:40px 22px}
 .gate-inner{width:min(980px,100%)}
-.mega{font-family:var(--zh);font-weight:900;font-size:clamp(96px,22vw,220px);line-height:.85;letter-spacing:-.06em}
+.mega{font-family:var(--zhlogo);font-weight:900;font-size:clamp(96px,22vw,220px);line-height:.85;letter-spacing:-.06em}
 .gate-sub{color:var(--mute);font-weight:400;margin:22px 0 40px;line-height:1.6;font-size:17px}
 .profile-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
 .pcard{position:relative;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:22px 18px;display:flex;flex-direction:column;align-items:center;gap:12px;transition:.2s;text-align:center}
@@ -63,7 +64,7 @@ button{cursor:pointer;border:0;background:none}
 /* app */
 .app{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:0 20px 60px}
 .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:18px;padding:14px 0;background:linear-gradient(var(--bg) 70%,transparent)}
-.logo{font-family:var(--zh);font-weight:900;font-size:30px;color:var(--fg);text-decoration:none;letter-spacing:-.05em}
+.logo{font-family:var(--zhlogo);font-weight:900;font-size:30px;color:var(--fg);text-decoration:none;letter-spacing:-.05em}
 .tabs{display:flex;gap:4px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:4px;overflow-x:auto;scrollbar-width:none;flex:1;max-width:max-content;margin:0 auto}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{padding:9px 16px;border-radius:999px;color:var(--mute);white-space:nowrap;font-size:15px}
@@ -245,3 +246,6 @@ main{padding-top:10px}
 .card .cp.big{font-size:clamp(38px,9vw,60px);font-weight:500}
 .card-wrap{position:relative;width:min(520px,100%)}
 .card-wrap .card{width:100%}
+/* 해서체 한자: 굵기 700까지만 */
+.zh,.w .h,.card .ch,.quiz-q .qh,.dg .zh,.opt .zh{font-weight:700;letter-spacing:0}
+.rule p,.pr .a{font-weight:400}

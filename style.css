@@ -249,3 +249,4 @@ main{padding-top:10px}
 /* 한자: MiSans 중간 굵기 */
 .zh,.w .h,.card .ch,.quiz-q .qh,.dg .zh,.opt .zh{font-weight:400;letter-spacing:0;font-synthesis:none}
 .rule p,.pr .a{font-weight:400}
+.btn.undo{padding:16px 20px;font-size:20px;line-height:1}

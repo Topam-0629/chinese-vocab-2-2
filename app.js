@@ -217,6 +217,7 @@ function showCard(keepFlip) {
 const flip = () => { if (!cur()) return; $('#card').classList.toggle('flipped'); if ($('#card').classList.contains('flipped')) say(cur().h); };
 const answer = ok => {
   const w = cur(); if (!w) return;
+  (S.undo = S.undo || []).push({ id: w.id, ok, k: !!D.known[w.id], wr: D.wrong[w.id] || 0 });
   if (ok) D.known[w.id] = 1; else { delete D.known[w.id]; D.wrong[w.id] = (D.wrong[w.id] || 0) + 1; }
   (ok ? S.ok : S.no).push(w.id); S.i++;
   if (S.i >= S.ids.length) { D.cycHist = D.cycHist || []; D.cycHist.unshift({ d: Date.now(), scope: cScope, n: S.n, mode: S.mode, ok: S.ok.length, no: S.no.length }); D.cycHist = D.cycHist.slice(0, 50); }
@@ -226,6 +227,16 @@ $('#card').addEventListener('click', e => {
   const c = e.target.closest('[data-cyc]'); if (c) nextCycle(c.dataset.cyc);
 });
 $('#pyBtn').onclick = () => { const w = cur(); if (!w) return; D.py[w.id] ? delete D.py[w.id] : D.py[w.id] = 1; save(); toast(D.py[w.id] ? `${w.h} → 병음만 해도 됨` : `${w.h} → 한자도 외우기`); showCard(true); };
+function undo() {
+  const u = S && S.undo && S.undo.pop();
+  if (!u) return toast('되돌릴 카드가 없어요');
+  if (S.i >= S.ids.length && D.cycHist && D.cycHist[0] && D.cycHist[0].n === S.n) D.cycHist.shift();
+  const arr = u.ok ? S.ok : S.no; const at = arr.lastIndexOf(u.id); if (at >= 0) arr.splice(at, 1);
+  if (u.k) D.known[u.id] = 1; else delete D.known[u.id];
+  if (u.wr) D.wrong[u.id] = u.wr; else delete D.wrong[u.id];
+  S.i = Math.max(0, S.i - 1); save(); showCard(); toast(`되돌림 · ${byId[u.id].h}`);
+}
+$('#cardUndo').onclick = undo;
 $('#cardFlip').onclick = flip;
 $('#cardYes').onclick = () => answer(true); $('#cardNo').onclick = () => answer(false);
 $('#shuffleBtn').onclick = () => { if (S && S.i > 0 && S.i < S.ids.length && !confirm('지금 사이클 진행 상황을 버리고 1사이클부터 새로 시작할까요?')) return; newSess(); toast('1사이클 새로 시작'); };
@@ -410,7 +421,7 @@ $('#importFile').onchange = async e => { try { const j = JSON.parse(await e.targ
 document.addEventListener('keydown', e => {
   if (e.target.matches('input,textarea') || $('#app').hidden) return;
   if (!$('#view-cards').hidden) {
-    if (e.key === ' ') { e.preventDefault(); flip(); } else if (e.key === 'ArrowRight') answer(true); else if (e.key === 'ArrowLeft') answer(false); else if (e.key === 'Enter' && !cur() && S && S.ids.length) nextCycle(D.cycNext || 'no');
+    if (e.key === ' ') { e.preventDefault(); flip(); } else if (e.key === 'ArrowRight') answer(true); else if (e.key === 'ArrowLeft') answer(false); else if (e.key === 'Backspace' || e.key === 'z' || e.key === 'ArrowUp') { e.preventDefault(); undo(); } else if (e.key === 'Enter' && !cur() && S && S.ids.length) nextCycle(D.cycNext || 'no');
   } else if (!$('#view-quiz').hidden && Q && /^[1-4]$/.test(e.key)) choose(+e.key - 1);
   else if (!$('#view-num').hidden && /^[1-4]$/.test(e.key)) $$('#numOpts .opt')[+e.key - 1]?.click();
 });

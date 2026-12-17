@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@900&text=%E5%8D%95%E8%AF%8D&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/misans-webfont@4.3.1/misans/misans-medium/result.min.css">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <div class="grain"></div>
@@ -131,8 +131,9 @@
         </div>
       </div>
       <p class="card-progress" id="cardProgress"></p>
-      <p class="swipe-hint">← 왼쪽으로 밀면 몰라요 · 탭하면 뒤집기 · 오른쪽으로 밀면 알아요 →</p>
+      <p class="swipe-hint">← 몰라요 · 탭하면 뒤집기 · 알아요 → &nbsp;|&nbsp; ↶ 되돌리기</p>
       <div class="card-actions">
+        <button class="btn big undo" id="cardUndo" title="방금 누른 것 취소 (Backspace)">↶</button>
         <button class="btn big no" id="cardNo">← 몰라요</button>
         <button class="btn big flip" id="cardFlip">뒤집기 ␣</button>
         <button class="btn big yes" id="cardYes">알아요 →</button>
@@ -222,7 +223,7 @@
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="words.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="words.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

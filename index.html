@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<title>单词 · 중국어회화 2학기 2차 지필 단어장</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/fonts-archive/LINESeedKR/LINESeedKR.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+<div class="grain"></div>
+
+<!-- 프로필 선택 화면 -->
+<section id="gate" class="gate">
+  <div class="gate-inner">
+    <p class="eyebrow">중국어회화 · 2026학년도 2학기 2차 지필평가</p>
+    <h1 class="mega">单词<span class="dot">.</span></h1>
+    <p class="gate-sub">2과 · 4과 · 6과 + 숫자읽기 프린트<br>프로필을 고르면 외운 단어와 퀴즈 기록이 따로 저장돼요.</p>
+    <div id="profileGrid" class="profile-grid"></div>
+  </div>
+</section>
+
+<!-- 프로필 만들기 모달 -->
+<dialog id="profileDlg" class="dlg">
+  <form method="dialog" id="profileForm">
+    <h3>새 프로필</h3>
+    <label>닉네임<input name="name" required maxlength="16" placeholder="예: 토팜"></label>
+    <label>GitHub 아이디 <small>(선택 · 프로필 사진으로 사용)</small><input name="gh" maxlength="39" placeholder="예: octocat"></label>
+    <div class="swatches" id="swatches"></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="profileCancel">취소</button>
+      <button type="submit" class="btn solid">만들기</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 메인 앱 -->
+<div id="app" class="app" hidden>
+  <header class="top">
+    <a class="logo" href="#" id="logoHome">单词<span class="dot">.</span></a>
+    <nav class="tabs" id="tabs">
+      <button data-view="list" class="on">단어장</button>
+      <button data-view="cards">카드</button>
+      <button data-view="quiz">퀴즈</button>
+      <button data-view="num">숫자읽기</button>
+      <button data-view="me">내 기록</button>
+    </nav>
+    <button class="me-chip" id="meChip"></button>
+  </header>
+
+  <main>
+    <!-- 단어장 -->
+    <section class="view" id="view-list">
+      <div class="hero">
+        <div>
+          <p class="eyebrow" id="heroEyebrow"></p>
+          <h2 class="big" id="heroTitle">전체 단어</h2>
+        </div>
+        <div class="ring-wrap"><svg viewBox="0 0 36 36" class="ring"><circle cx="18" cy="18" r="15.9" class="ring-bg"/><circle cx="18" cy="18" r="15.9" class="ring-fg" id="ringFg"/></svg><div class="ring-label" id="ringLabel">0%</div></div>
+      </div>
+
+      <div class="controls">
+        <div class="chips" id="chapterChips"></div>
+        <div class="row">
+          <input id="search" class="search" type="search" placeholder="한자 · 병음 · 뜻 검색  (예: 钢琴, gangqin, 피아노)">
+        </div>
+        <div class="row wrap">
+          <div class="seg" id="typeSeg">
+            <button data-v="all" class="on">전부</button>
+            <button data-v="core">뜻 제시 단어</button>
+            <button data-v="base">문장 속 필수어</button>
+          </div>
+          <div class="seg" id="statusSeg">
+            <button data-v="all" class="on">전체</button>
+            <button data-v="todo">아직</button>
+            <button data-v="known">외움</button>
+            <button data-v="star">별표</button>
+          </div>
+          <div class="seg" id="hideSeg">
+            <button data-v="none" class="on">다 보기</button>
+            <button data-v="m">뜻 가리기</button>
+            <button data-v="h">한자 가리기</button>
+            <button data-v="p">병음 가리기</button>
+          </div>
+        </div>
+      </div>
+      <p class="count" id="count"></p>
+      <div id="list" class="list"></div>
+    </section>
+
+    <!-- 카드 -->
+    <section class="view" id="view-cards" hidden>
+      <div class="chips" id="cardChips"></div>
+      <div class="row wrap center">
+        <div class="seg" id="cardFrontSeg">
+          <button data-v="h" class="on">앞면: 한자</button>
+          <button data-v="m">앞면: 뜻</button>
+        </div>
+        <div class="seg" id="cardPoolSeg">
+          <button data-v="todo" class="on">안 외운 것만</button>
+          <button data-v="all">전부</button>
+          <button data-v="star">별표만</button>
+        </div>
+        <button class="btn ghost small" id="shuffleBtn">섞기</button>
+      </div>
+      <div class="card-stage">
+        <div class="card" id="card" tabindex="0">
+          <div class="card-face front" id="cardFront"></div>
+          <div class="card-face back" id="cardBack"></div>
+        </div>
+      </div>
+      <p class="card-progress" id="cardProgress"></p>
+      <div class="card-actions">
+        <button class="btn big no" id="cardNo">← 몰라요</button>
+        <button class="btn big flip" id="cardFlip">뒤집기 ␣</button>
+        <button class="btn big yes" id="cardYes">알아요 →</button>
+      </div>
+    </section>
+
+    <!-- 퀴즈 -->
+    <section class="view" id="view-quiz" hidden>
+      <div id="quizSetup" class="quiz-setup">
+        <h2 class="big">퀴즈</h2>
+        <p class="muted">범위와 유형을 고르고 시작하세요. 틀린 단어는 자동으로 '아직'으로 돌아가요.</p>
+        <div class="chips" id="quizChips"></div>
+        <div class="seg wide" id="quizModeSeg">
+          <button data-v="h2m" class="on">한자 → 뜻</button>
+          <button data-v="m2h">뜻 → 한자</button>
+          <button data-v="h2p">한자 → 병음</button>
+          <button data-v="p2h">병음 → 한자</button>
+          <button data-v="mix">섞어서</button>
+        </div>
+        <div class="seg wide" id="quizLenSeg">
+          <button data-v="20" class="on">20문제</button>
+          <button data-v="40">40문제</button>
+          <button data-v="0">전부</button>
+        </div>
+        <button class="btn solid big" id="quizStart">시작</button>
+      </div>
+      <div id="quizRun" class="quiz-run" hidden>
+        <div class="quiz-bar"><div id="quizBarFill"></div></div>
+        <p class="quiz-meta" id="quizMeta"></p>
+        <div class="quiz-q" id="quizQ"></div>
+        <div class="quiz-opts" id="quizOpts"></div>
+        <button class="btn ghost" id="quizQuit">그만하기</button>
+      </div>
+      <div id="quizDone" class="quiz-done" hidden></div>
+    </section>
+
+    <!-- 숫자읽기 -->
+    <section class="view" id="view-num" hidden>
+      <h2 class="big">숫자읽기</h2>
+      <p class="muted">제4과 你要买什么? 숫자읽기 프린트 정리</p>
+      <div class="digits" id="digits"></div>
+      <div class="rules">
+        <div class="rule"><b>1</b><div><h4>百 · 千 · 万 앞에는 반드시 一</h4><p>一百 yìbǎi · 一千 yìqiān · 一万 yíwàn <span class="x">十 앞은 예외 → 一十(×)</span></p></div></div>
+        <div class="rule"><b>2</b><div><h4>숫자 사이의 0은 반드시 읽는다 — 몇 개든 한 번만</h4><p>三百零五(305) · 三千零五(3,005) · 三万零五(30,005)</p></div></div>
+        <div class="rule"><b>3</b><div><h4>十은 단독이면 一 없이, 백 단위 이상 안에선 一十</h4><p>10 → 十(○) 一十(×) &nbsp;/&nbsp; 310 → 三百一十(○) 三百十(×)</p></div></div>
+        <div class="rule"><b>4</b><div><h4>끝 단위 생략은 零이 없을 때만</h4><p>150 → 一百五(十) ○ · 310 → 三百一(十) ○ · 1500 → 一千五(百) ○ <span class="x">105 → 一百零五 (생략 불가)</span></p></div></div>
+      </div>
+      <h3 class="sub">프린트 연습문제</h3>
+      <div class="practice" id="practice"></div>
+      <h3 class="sub">무한 숫자 퀴즈</h3>
+      <div class="numquiz">
+        <div class="numq" id="numQ"></div>
+        <div class="quiz-opts" id="numOpts"></div>
+        <p class="muted center" id="numScore"></p>
+      </div>
+    </section>
+
+    <!-- 내 기록 -->
+    <section class="view" id="view-me" hidden>
+      <div class="me-head" id="meHead"></div>
+      <div class="stat-grid" id="statGrid"></div>
+      <h3 class="sub">퀴즈 기록</h3>
+      <div id="history" class="history"></div>
+      <h3 class="sub">자주 틀린 단어</h3>
+      <div id="wrongList" class="list compact"></div>
+      <div class="danger">
+        <button class="btn ghost" id="switchProfile">프로필 바꾸기</button>
+        <button class="btn ghost" id="exportBtn">기록 내보내기</button>
+        <button class="btn ghost" id="importBtn">기록 가져오기</button>
+        <button class="btn ghost red" id="resetBtn">이 프로필 기록 초기화</button>
+        <input type="file" id="importFile" accept="application/json" hidden>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">교과서 2과(35–48p) · 4과(63–78p) · 6과(93–106p) · 숫자읽기 프린트 &nbsp;|&nbsp; 상황별 말하기 · 함께 해 보기 · 표현 플러스 · 네 꿈을 펼쳐 봐 제외</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="words.js?v=3"></script>
+<script src="app.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,339 @@
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.random() * a.length | 0];
+
+// ---------- 데이터 ----------
+const CH = window.VOCAB.chapters;
+const ALL = [];
+CH.forEach(c => c.words.forEach((w, i) => { w.c = c.id; w.id = c.id + ':' + w.h; w.cc = c.color; w.i = i; ALL.push(w); }));
+const byId = Object.fromEntries(ALL.map(w => [w.id, w]));
+const chOf = id => CH.find(c => c.id === id);
+const plain = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ü/g, 'v').replace(/[\s'·-]/g, '').toLowerCase();
+ALL.forEach(w => { w.key = (w.h + ' ' + plain(w.p) + ' ' + (w.p || '').toLowerCase() + ' ' + w.m).toLowerCase(); });
+
+// ---------- 프로필 ----------
+const COLORS = ['#d4ff3a', '#ff7a59', '#4fd1ff', '#c38bff', '#ffd23f', '#ff5fa2', '#3cffb4'];
+let store; try { store = window.localStorage; store.getItem('x'); } catch { const m = {}; store = { getItem: k => k in m ? m[k] : null, setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; }
+const LS = { get: (k, d) => { try { return JSON.parse(store.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { store.setItem(k, JSON.stringify(v)); } catch {} } };
+let profiles = LS.get('dc_profiles', []);
+let me = null, D = null;
+const blank = () => ({ known: {}, star: {}, wrong: {}, hist: [], num: { right: 0, total: 0 } });
+const save = () => { if (me) LS.set('dc_data_' + me.id, D); };
+const avatar = p => {
+  const init = esc((p.name || '?').trim().slice(0, 1).toUpperCase());
+  const img = p.gh ? `<img src="https://github.com/${encodeURIComponent(p.gh)}.png?size=160" alt="" onerror="this.remove()">` : '';
+  return `<span class="avatar" style="--pc:${p.color}">${init}${img}</span>`;
+};
+const avatarFix = () => $$('.avatar img').forEach(i => { i.style.position = 'absolute'; i.parentElement.style.position = 'relative'; i.style.inset = 0; });
+
+function renderGate() {
+  const g = $('#profileGrid');
+  g.innerHTML = profiles.map(p => {
+    const d = LS.get('dc_data_' + p.id, blank());
+    const k = Object.keys(d.known).filter(id => byId[id]).length;
+    return `<button class="pcard" data-id="${p.id}" style="--pc:${p.color}"><span class="del" data-del="${p.id}" title="삭제">×</span>${avatar(p)}<span class="pname">${esc(p.name)}</span><span class="pmeta">${k} / ${ALL.length} 외움${p.gh ? ' · @' + esc(p.gh) : ''}</span></button>`;
+  }).join('') + `<button class="pcard add" id="addProfile"><span class="avatar">+</span><span class="pname">새 프로필</span><span class="pmeta">닉네임만 있으면 돼요</span></button>`;
+  avatarFix();
+}
+$('#profileGrid').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    e.stopPropagation();
+    const p = profiles.find(x => x.id === del.dataset.del);
+    if (p && confirm(`'${p.name}' 프로필과 기록을 지울까요?`)) {
+      profiles = profiles.filter(x => x !== p); LS.set('dc_profiles', profiles); store.removeItem('dc_data_' + p.id); renderGate();
+    }
+    return;
+  }
+  if (e.target.closest('#addProfile')) return openProfileDlg();
+  const c = e.target.closest('.pcard'); if (c) login(c.dataset.id);
+});
+let pickColor = COLORS[0];
+function openProfileDlg() {
+  pickColor = COLORS[profiles.length % COLORS.length];
+  $('#swatches').innerHTML = COLORS.map(c => `<button type="button" data-c="${c}" style="background:${c}" class="${c === pickColor ? 'on' : ''}"></button>`).join('');
+  $('#profileForm').reset(); $('#profileDlg').showModal();
+}
+$('#swatches').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pickColor = b.dataset.c; $$('#swatches button').forEach(x => x.classList.toggle('on', x === b)); });
+$('#profileCancel').onclick = () => $('#profileDlg').close();
+$('#profileForm').addEventListener('submit', e => {
+  const f = new FormData(e.target);
+  const name = String(f.get('name')).trim(); if (!name) return;
+  const gh = String(f.get('gh') || '').trim().replace(/^@/, '').replace(/[^A-Za-z0-9-]/g, '');
+  const p = { id: Date.now().toString(36), name, gh, color: pickColor };
+  profiles.push(p); LS.set('dc_profiles', profiles); login(p.id);
+});
+function login(id) {
+  me = profiles.find(p => p.id === id); if (!me) return;
+  D = Object.assign(blank(), LS.get('dc_data_' + id, {}));
+  LS.set('dc_last', id);
+  $('#gate').hidden = true; $('#app').hidden = false;
+  $('#meChip').innerHTML = avatar(me) + `<span class="nm">${esc(me.name)}</span>`; avatarFix();
+  go('list');
+}
+function logout() { me = null; $('#app').hidden = true; $('#gate').hidden = false; renderGate(); }
+$('#meChip').onclick = () => go('me');
+$('#switchProfile').onclick = logout;
+$('#logoHome').onclick = e => { e.preventDefault(); go('list'); };
+
+// ---------- 공통 ----------
+let toastT;
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1600); };
+let zhVoice = null;
+const loadVoice = () => { zhVoice = speechSynthesis.getVoices().find(v => /zh[-_]CN/i.test(v.lang)) || speechSynthesis.getVoices().find(v => /^zh/i.test(v.lang)) || null; };
+if ('speechSynthesis' in window) { loadVoice(); speechSynthesis.onvoiceschanged = loadVoice; }
+const say = t => { if (!('speechSynthesis' in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/[…\.]{2,}|…/g, ' ')); u.lang = 'zh-CN'; u.rate = .85; if (zhVoice) u.voice = zhVoice; speechSynthesis.speak(u); };
+const setSeg = (sel, v) => $$(sel + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+const segVal = sel => $(sel + ' button.on')?.dataset.v;
+$$('.seg').forEach(s => s.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); s.dispatchEvent(new Event('change')); }));
+
+function chipsHTML(sel) {
+  const all = `<button class="chip ${sel === 'all' ? 'on' : ''}" data-c="all">전체 <i>${ALL.length}</i></button>`;
+  return all + CH.map(c => `<button class="chip ${sel === c.id ? 'on' : ''}" data-c="${c.id}" style="--cc:${c.color}">${esc(c.name)} <i>${c.words.length}</i></button>`).join('');
+}
+function bindChips(el, get, set) {
+  el.innerHTML = chipsHTML(get());
+  el.onclick = e => { const b = e.target.closest('.chip'); if (!b) return; set(b.dataset.c); el.innerHTML = chipsHTML(get()); };
+}
+const inScope = (w, sc) => sc === 'all' || w.c === sc;
+
+// ---------- 라우팅 ----------
+function go(v) {
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  $$('.view').forEach(s => s.hidden = s.id !== 'view-' + v);
+  ({ list: renderList, cards: initCards, quiz: initQuiz, num: initNum, me: renderMe })[v]();
+  window.scrollTo({ top: 0 });
+}
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.view); };
+
+// ---------- 단어장 ----------
+let listScope = 'all';
+function renderList() {
+  bindChips($('#chapterChips'), () => listScope, v => { listScope = v; renderList(); });
+  const q = $('#search').value.trim().toLowerCase(), qp = plain(q);
+  const type = segVal('#typeSeg'), st = segVal('#statusSeg'), hide = segVal('#hideSeg');
+  const ws = ALL.filter(w => inScope(w, listScope)
+    && (type === 'all' || (type === 'core') === !!w.core)
+    && (st === 'all' || (st === 'known' && D.known[w.id]) || (st === 'todo' && !D.known[w.id]) || (st === 'star' && D.star[w.id]))
+    && (!q || w.key.includes(q) || (qp && w.key.includes(qp))));
+  const scopeW = ALL.filter(w => inScope(w, listScope));
+  const k = scopeW.filter(w => D.known[w.id]).length, pct = scopeW.length ? Math.round(k / scopeW.length * 100) : 0;
+  const c = chOf(listScope);
+  $('#heroEyebrow').textContent = c ? `${c.name} · ${c.title}` : '2과 · 4과 · 6과 · 숫자읽기 프린트';
+  $('#heroTitle').innerHTML = c ? `<span class="zh">${esc(c.title)}</span>` : '전체 단어';
+  $('#ringFg').style.strokeDasharray = `${pct} 100`; $('#ringFg').style.stroke = c ? c.color : 'var(--acc)';
+  $('#ringLabel').textContent = pct + '%';
+  $('#count').textContent = `${ws.length}개 표시 · 이 범위 ${k}/${scopeW.length} 외움 · 카드를 누르면 가린 부분이 보여요`;
+  const cov = f => hide === f ? ' cover' : '';
+  let html = '', last = '';
+  ws.forEach(w => {
+    if (listScope === 'all' && w.c !== last) { const cc = chOf(w.c); html += `<div class="group-h" style="--cc:${cc.color}"><b>${esc(cc.name)}</b><span class="zh">${esc(cc.title)}</span></div>`; last = w.c; }
+    html += wordCard(w, cov);
+  });
+  $('#list').innerHTML = html || `<div class="empty">조건에 맞는 단어가 없어요</div>`;
+}
+function wordCard(w, cov = () => '') {
+  const meta = [w.pg ? `${w.pg}쪽` : '', w.sec, w.pos].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('') + (w.core ? '' : '<span class="base">문장 속 필수어</span>');
+  return `<div class="w ${D.known[w.id] ? 'known' : ''}" data-id="${esc(w.id)}" style="--cc:${w.cc}">
+    <div class="h zh${cov('h')}">${esc(w.h)}</div>
+    <div class="acts"><button class="ic say" title="발음 듣기">♪</button><button class="ic star ${D.star[w.id] ? 'on' : ''}" title="별표">★</button><button class="ic known ${D.known[w.id] ? 'on' : ''}" title="외움">✓</button></div>
+    <div class="p${cov('p')}">${esc(w.p)}</div>
+    <div class="m${cov('m')}">${esc(w.m)}</div>
+    <div class="meta">${meta}</div></div>`;
+}
+document.addEventListener('click', e => {
+  const card = e.target.closest('.w'); if (!card) return;
+  const w = byId[card.dataset.id]; if (!w) return;
+  const cv = e.target.closest('.cover'); if (cv) { cv.classList.remove('cover'); return; }
+  if (e.target.closest('.say')) return say(w.h);
+  if (e.target.closest('.star')) { D.star[w.id] ? delete D.star[w.id] : D.star[w.id] = 1; save(); e.target.closest('.star').classList.toggle('on'); return; }
+  if (e.target.closest('.known')) { D.known[w.id] ? delete D.known[w.id] : D.known[w.id] = 1; save(); if (!$('#view-list').hidden) renderList(); else renderMe(); return; }
+});
+$('#search').addEventListener('input', () => renderList());
+['#typeSeg', '#statusSeg', '#hideSeg'].forEach(s => $(s).addEventListener('change', renderList));
+
+// ---------- 카드 ----------
+let cScope = 'all', deck = [], ci = 0;
+function initCards() { bindChips($('#cardChips'), () => cScope, v => { cScope = v; buildDeck(); }); buildDeck(); }
+function buildDeck() {
+  const pool = segVal('#cardPoolSeg');
+  deck = shuffle(ALL.filter(w => inScope(w, cScope) && (pool === 'all' || (pool === 'todo' && !D.known[w.id]) || (pool === 'star' && D.star[w.id]))));
+  ci = 0; showCard();
+}
+function showCard() {
+  const card = $('#card'); card.classList.remove('flipped');
+  if (!deck.length || ci >= deck.length) {
+    $('#cardFront').innerHTML = `<div class="cm">${deck.length ? '이 덱 끝! 🎉' : '카드가 없어요'}</div><div class="muted">${deck.length ? '섞기를 누르면 다시 시작해요' : '범위나 조건을 바꿔 보세요'}</div>`;
+    $('#cardBack').innerHTML = ''; $('#cardProgress').textContent = ''; return;
+  }
+  const w = deck[ci], front = segVal('#cardFrontSeg');
+  card.style.setProperty('--cc', w.cc);
+  const tag = `<span class="tag">${esc(chOf(w.c).name)} · ${w.pg ? w.pg + '쪽 · ' : ''}${esc(w.sec || '')}</span>`;
+  const H = `<div class="ch">${esc(w.h)}</div>`, P = `<div class="cp">${esc(w.p)}</div>`, M = `<div class="cm">${esc(w.m)}</div>`;
+  $('#cardFront').innerHTML = tag + (front === 'h' ? H : M);
+  $('#cardBack').innerHTML = tag + (front === 'h' ? P + M : H + P);
+  $('#cardProgress').textContent = `${ci + 1} / ${deck.length}`;
+}
+const flip = () => { $('#card').classList.toggle('flipped'); if ($('#card').classList.contains('flipped') && deck[ci]) say(deck[ci].h); };
+const answer = ok => { const w = deck[ci]; if (!w) return; if (ok) D.known[w.id] = 1; else { delete D.known[w.id]; D.wrong[w.id] = (D.wrong[w.id] || 0) + 1; } save(); ci++; showCard(); };
+$('#card').onclick = flip; $('#cardFlip').onclick = flip;
+$('#cardYes').onclick = () => answer(true); $('#cardNo').onclick = () => answer(false);
+$('#shuffleBtn').onclick = buildDeck;
+$('#cardFrontSeg').addEventListener('change', showCard);
+$('#cardPoolSeg').addEventListener('change', buildDeck);
+
+// ---------- 퀴즈 ----------
+let qScope = 'all', Q = null;
+function initQuiz() {
+  bindChips($('#quizChips'), () => qScope, v => qScope = v);
+  if (!Q) { $('#quizSetup').hidden = false; $('#quizRun').hidden = true; $('#quizDone').hidden = true; }
+}
+const MODES = ['h2m', 'm2h', 'h2p', 'p2h'];
+const MODE_NAME = { h2m: '한자 → 뜻', m2h: '뜻 → 한자', h2p: '한자 → 병음', p2h: '병음 → 한자', mix: '섞어서' };
+$('#quizStart').onclick = () => {
+  const pool = ALL.filter(w => inScope(w, qScope));
+  const n = +segVal('#quizLenSeg'), mode = segVal('#quizModeSeg');
+  // 자주 틀린/안 외운 단어 우선
+  const sorted = shuffle(pool).sort((a, b) => (D.known[a.id] ? 1 : 0) - (D.known[b.id] ? 1 : 0) || (D.wrong[b.id] || 0) - (D.wrong[a.id] || 0));
+  const items = shuffle(n ? sorted.slice(0, n) : sorted).map(w => {
+    let m = mode === 'mix' ? pick(MODES) : mode;
+    if ((m === 'h2p' || m === 'p2h') && !w.p) m = 'h2m';
+    return { w, m };
+  });
+  Q = { items, i: 0, right: 0, mode, scope: qScope, wrongs: [] };
+  $('#quizSetup').hidden = true; $('#quizDone').hidden = true; $('#quizRun').hidden = false; showQ();
+};
+function options(w, m) {
+  const field = (m === 'h2m') ? 'm' : (m === 'h2p') ? 'p' : 'h';
+  const same = ALL.filter(x => x.c === w.c && x !== w), other = ALL.filter(x => x !== w);
+  const seen = new Set([w[field]]), opts = [w];
+  for (const x of shuffle(same).concat(shuffle(other))) { if (opts.length >= 4) break; if (!x[field] || seen.has(x[field])) continue; seen.add(x[field]); opts.push(x); }
+  return { field, opts: shuffle(opts) };
+}
+function showQ() {
+  const it = Q.items[Q.i]; if (!it) return finishQ();
+  const { w, m } = it; const { field, opts } = options(w, m); it.opts = opts; it.field = field; it.done = false;
+  $('#quizBarFill').style.width = (Q.i / Q.items.length * 100) + '%';
+  $('#quizMeta').innerHTML = `<span>${Q.i + 1} / ${Q.items.length} · ${MODE_NAME[m]}</span><span>맞힘 ${Q.right}</span>`;
+  const qa = m === 'h2m' || m === 'h2p' ? `<div class="qh zh">${esc(w.h)}</div>` : m === 'm2h' ? `<div class="qm">${esc(w.m)}</div>` : `<div class="qp">${esc(w.p)}</div>`;
+  $('#quizQ').innerHTML = qa + `<div class="qs">${esc(chOf(w.c).name)}${w.pg ? ' · ' + w.pg + '쪽' : ''}</div>`;
+  $('#quizOpts').innerHTML = opts.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd><span class="${field === 'h' ? 'zh' : ''}">${esc(o[field])}</span></button>`).join('');
+}
+$('#quizOpts').onclick = e => { const b = e.target.closest('.opt'); if (b) choose(+b.dataset.i); };
+function choose(i) {
+  const it = Q.items[Q.i]; if (!it || it.done) return; it.done = true;
+  const ok = it.opts[i] === it.w;
+  $$('#quizOpts .opt').forEach((b, j) => { if (it.opts[j] === it.w) b.classList.add('right'); else if (j === i) b.classList.add('wrong'); });
+  if (ok) { Q.right++; } else { D.wrong[it.w.id] = (D.wrong[it.w.id] || 0) + 1; delete D.known[it.w.id]; Q.wrongs.push(it.w); }
+  save(); say(it.w.h);
+  setTimeout(() => { Q.i++; showQ(); }, ok ? 650 : 1500);
+}
+function finishQ() {
+  const total = Q.items.length, pct = total ? Math.round(Q.right / total * 100) : 0;
+  D.hist.unshift({ d: Date.now(), mode: Q.mode, scope: Q.scope, right: Q.right, total }); D.hist = D.hist.slice(0, 50); save();
+  $('#quizRun').hidden = true; $('#quizDone').hidden = false;
+  const msg = pct === 100 ? '완벽해요. 만점!' : pct >= 85 ? '거의 다 왔어요' : pct >= 60 ? '조금만 더!' : '틀린 단어부터 다시 보자';
+  $('#quizDone').innerHTML = `<p class="eyebrow">${esc(MODE_NAME[Q.mode])} · ${Q.scope === 'all' ? '전체' : esc(chOf(Q.scope).name)}</p>
+    <div class="score">${pct}<small>점</small></div><h3>${Q.right} / ${total} · ${msg}</h3>
+    ${Q.wrongs.length ? `<h3 class="sub">틀린 단어</h3><div class="list compact">${Q.wrongs.map(w => wordCard(w)).join('')}</div>` : ''}
+    <div class="card-actions"><button class="btn solid big" id="qAgain">다시 하기</button><button class="btn ghost big" id="qBack">설정으로</button></div>`;
+  $('#qAgain').onclick = () => $('#quizStart').click();
+  $('#qBack').onclick = () => { Q = null; initQuiz(); };
+  Q = null;
+}
+$('#quizQuit').onclick = () => { Q = null; initQuiz(); };
+
+// ---------- 숫자읽기 ----------
+const DG = '零一二三四五六七八九', UN = ['', '十', '百', '千'];
+function sec(n) { // 0 < n < 10000
+  const ds = String(n).padStart(4, '0').split('').map(Number);
+  let s = '', zero = false;
+  ds.forEach((d, i) => { const u = UN[3 - i]; if (d === 0) { if (s) zero = true; } else { if (zero) { s += '零'; zero = false; } s += DG[d] + u; } });
+  return s;
+}
+function toZh(n) {
+  if (n === 0) return '零';
+  let s;
+  if (n < 10000) s = sec(n);
+  else { const hi = Math.floor(n / 10000), lo = n % 10000; s = sec(hi) + '万'; if (lo) s += (lo < 1000 ? '零' : '') + sec(lo); }
+  if (/^一十/.test(s)) s = s.slice(1); // 10~19, 10万대: 十 단독은 一 없이
+  return s;
+}
+function wrongs(n, right) {
+  const c = new Set();
+  if (/零/.test(right)) { c.add(right.replace(/零/g, '')); c.add(right.replace('零', '零零')); }
+  if (/.一十/.test(right)) c.add(right.replace(/(.)一十/, '$1十'));
+  if (/^十/.test(right)) c.add('一' + right);
+  if (/^一[百千万]/.test(right)) c.add(right.slice(1));
+  if (/十$/.test(right) && !/零/.test(right) && right.length > 3) c.add(right.slice(0, -1).replace(/一$/, '') + '零');
+  if (/^[一二三四五六七八九]+[百千]零/.test(right)) c.add(right.replace(/^(.[百千])零(.)$/, '$1$2'));
+  const mag = String(n).length;
+  while (c.size < 8) { const m = Math.floor(10 ** (mag - 1) + Math.random() * 9 * 10 ** (mag - 1)); if (m !== n) c.add(toZh(m)); }
+  c.delete(right);
+  // 맞는 생략형(150→一百五)은 오답에서 제거
+  const ok = shortForm(n); if (ok) c.delete(ok);
+  return shuffle([...c]).slice(0, 3);
+}
+function shortForm(n) { const r = toZh(n); if (/零/.test(r) || n < 100) return null; return /[十百千]$/.test(r) && /[一二三四五六七八九][百千万][一二三四五六七八九][十百千]$/.test(r) ? r.slice(0, -1) : null; }
+const PRACTICE = [[1005], [3010], [1050], [3100, '一千五百처럼 끝 단위 생략 가능 → 三千一'], [1500, '一千五 도 가능'], [3001], [105, '零이 있으면 끝 단위 생략 불가'], [310, '三百一 도 가능 (三百十 ×)'], [150, '一百五 도 가능 (끝 단위 생략)'], [301]];
+let numN = 0;
+function initNum() {
+  const nums = [['零', 'líng', 0], ['一', 'yī', 1], ['二', 'èr', 2], ['三', 'sān', 3], ['四', 'sì', 4], ['五', 'wǔ', 5], ['六', 'liù', 6], ['七', 'qī', 7], ['八', 'bā', 8], ['九', 'jiǔ', 9], ['十', 'shí', 10], ['百', 'bǎi', 100], ['千', 'qiān', 1000], ['万', 'wàn', 10000]];
+  $('#digits').innerHTML = nums.map(([h, p, n]) => `<button class="dg" data-say="${h}"><span class="zh">${h}</span><span class="p">${p}</span><br><span class="n">${n.toLocaleString()}</span></button>`).join('');
+  $('#practice').innerHTML = PRACTICE.map(([n, note], i) => `<div class="pr" data-n="${n}"><div class="n">${i + 1}. ${n}</div><div class="a cover">${toZh(n)}</div><div class="note">${note ? esc(note) : '&nbsp;'}</div></div>`).join('');
+  nextNum();
+}
+$('#digits').onclick = e => { const b = e.target.closest('[data-say]'); if (b) say(b.dataset.say); };
+$('#practice').onclick = e => { const p = e.target.closest('.pr'); if (!p) return; p.querySelector('.a').classList.remove('cover'); say(toZh(+p.dataset.n)); };
+function nextNum() {
+  const r = Math.random();
+  numN = r < .35 ? 100 + (Math.random() * 900 | 0) : r < .75 ? 1000 + (Math.random() * 9000 | 0) : r < .9 ? 10000 + (Math.random() * 90000 | 0) : 10 + (Math.random() * 90 | 0);
+  if (Math.random() < .6) { const s = String(numN).split(''); for (let i = 1; i < s.length; i++) if (Math.random() < .45) s[i] = '0'; numN = +s.join(''); }
+  if (numN >= 1000 && String(numN)[0] === '2') numN += 10 ** (String(numN).length - 1); // 两千/两万 표현은 프린트 범위 밖이라 제외
+  const right = toZh(numN), opts = shuffle([right, ...wrongs(numN, right)]);
+  $('#numQ').textContent = numN.toLocaleString();
+  $('#numOpts').innerHTML = opts.map((o, i) => `<button class="opt" data-ok="${o === right ? 1 : 0}"><kbd>${i + 1}</kbd><span class="zh">${o}</span></button>`).join('');
+  $('#numScore').textContent = D.num.total ? `누적 ${D.num.right} / ${D.num.total} 정답` : '보기에서 올바른 중국어 읽기를 고르세요';
+}
+let numLock = false;
+$('#numOpts').onclick = e => {
+  const b = e.target.closest('.opt'); if (!b || numLock) return; numLock = true;
+  const ok = b.dataset.ok === '1'; D.num.total++; if (ok) D.num.right++; save();
+  $$('#numOpts .opt').forEach(x => { if (x.dataset.ok === '1') x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
+  say(toZh(numN));
+  setTimeout(() => { numLock = false; nextNum(); }, ok ? 700 : 1700);
+};
+
+// ---------- 내 기록 ----------
+function renderMe() {
+  const k = ALL.filter(w => D.known[w.id]).length;
+  $('#meHead').innerHTML = avatar(me) + `<div><p class="eyebrow">${me.gh ? '@' + esc(me.gh) : '로컬 프로필'}</p><h2>${esc(me.name)}</h2></div>`; avatarFix();
+  const stat = (lab, a, b, cc) => `<div class="stat" style="--cc:${cc}"><div class="lab">${lab}</div><div class="val">${a}<small> / ${b}</small></div><div class="bar"><i style="width:${b ? a / b * 100 : 0}%"></i></div></div>`;
+  $('#statGrid').innerHTML = stat('전체 외움', k, ALL.length, 'var(--acc)') + CH.map(c => stat(c.name, c.words.filter(w => D.known[w.id]).length, c.words.length, c.color)).join('') + stat('숫자 퀴즈 정답', D.num.right, D.num.total, 'var(--num)');
+  $('#history').innerHTML = D.hist.length ? D.hist.slice(0, 12).map(h => `<div class="hrow"><b>${h.right}/${h.total} · ${Math.round(h.right / h.total * 100)}점</b><span>${esc(MODE_NAME[h.mode] || '')} · ${h.scope === 'all' ? '전체' : esc(chOf(h.scope)?.name || '')} · ${new Date(h.d).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></div>`).join('') : '<p class="muted">아직 퀴즈 기록이 없어요</p>';
+  const wr = Object.entries(D.wrong).filter(([id]) => byId[id]).sort((a, b) => b[1] - a[1]).slice(0, 24).map(([id]) => byId[id]);
+  $('#wrongList').innerHTML = wr.length ? wr.map(w => wordCard(w)).join('') : '<div class="empty">틀린 단어가 없어요</div>';
+}
+$('#resetBtn').onclick = () => { if (confirm('이 프로필의 외움·별표·퀴즈 기록을 모두 지울까요?')) { D = blank(); save(); renderMe(); toast('초기화했어요'); } };
+$('#exportBtn').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ profile: me, data: D })], { type: 'application/json' })); a.download = `단어장-${me.name}.json`; a.click(); };
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').onchange = async e => { try { const j = JSON.parse(await e.target.files[0].text()); D = Object.assign(blank(), j.data || j); save(); renderMe(); toast('기록을 불러왔어요'); } catch { toast('파일을 읽지 못했어요'); } e.target.value = ''; };
+
+// ---------- 키보드 ----------
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea') || $('#app').hidden) return;
+  if (!$('#view-cards').hidden) {
+    if (e.key === ' ') { e.preventDefault(); flip(); } else if (e.key === 'ArrowRight') answer(true); else if (e.key === 'ArrowLeft') answer(false);
+  } else if (!$('#view-quiz').hidden && Q && /^[1-4]$/.test(e.key)) choose(+e.key - 1);
+  else if (!$('#view-num').hidden && /^[1-4]$/.test(e.key)) $$('#numOpts .opt')[+e.key - 1]?.click();
+});
+
+// ---------- 시작 ----------
+renderGate();
+const last = LS.get('dc_last', null);
+if (last && profiles.some(p => p.id === last)) login(last);
+})();

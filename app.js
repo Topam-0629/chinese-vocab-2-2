@@ -196,7 +196,7 @@ function showCard(keepFlip) {
   $('#cycleBar').style.width = (len ? S.i / len * 100 : 0) + '%';
   const w = cur();
   if (!w) {
-    card.style.setProperty('--cc', 'var(--acc)');
+    card.style.setProperty('--cc', 'var(--acc)'); $('#pyBtn').hidden = true;
     const pref = D.cycNext || 'no';
     $('#cardFront').innerHTML = !len ? `<div class="cm">카드가 없어요</div><div class="muted">범위나 1사이클 조건을 바꿔 보세요</div>` :
       `<div class="end-n">${S.n}사이클 끝</div><div class="end-s"><span class="ok">알아요 ${S.ok.length}</span> · <span class="ng">몰라요 ${S.no.length}</span></div>
@@ -206,7 +206,8 @@ function showCard(keepFlip) {
   }
   let front = segVal('#cardFrontSeg'); if (D.py[w.id] && front === 'h') front = 'p';
   card.style.setProperty('--cc', w.cc);
-  const top = `<button class="pybtn ${D.py[w.id] ? 'on' : ''}" data-py title="병음만 해도 되는 단어로 체크">拼 병음만</button><span class="tag">${esc(chOf(w.c).name)} · ${w.pg ? w.pg + '쪽 · ' : ''}${esc(w.sec || '')}</span>`;
+  $('#pyBtn').hidden = false; $('#pyBtn').classList.toggle('on', !!D.py[w.id]);
+  const top = `<span class="tag">${esc(chOf(w.c).name)} · ${w.pg ? w.pg + '쪽 · ' : ''}${esc(w.sec || '')}</span>`;
   const H = `<div class="ch">${esc(w.h)}</div>`, P = `<div class="cp">${esc(w.p)}</div>`, M = `<div class="cm">${esc(w.m)}</div>`;
   const F = { h: H, p: P, m: M };
   $('#cardFront').innerHTML = top + (front === 'p' ? `<div class="cp big">${esc(w.p)}</div>` : F[front]);
@@ -222,10 +223,9 @@ const answer = ok => {
   save(); showCard();
 };
 $('#card').addEventListener('click', e => {
-  const py = e.target.closest('[data-py]');
-  if (py) { const w = cur(); if (!w) return; D.py[w.id] ? delete D.py[w.id] : D.py[w.id] = 1; save(); toast(D.py[w.id] ? `${w.h} → 병음만 해도 됨` : `${w.h} → 한자도 외우기`); showCard(true); return; }
   const c = e.target.closest('[data-cyc]'); if (c) nextCycle(c.dataset.cyc);
 });
+$('#pyBtn').onclick = () => { const w = cur(); if (!w) return; D.py[w.id] ? delete D.py[w.id] : D.py[w.id] = 1; save(); toast(D.py[w.id] ? `${w.h} → 병음만 해도 됨` : `${w.h} → 한자도 외우기`); showCard(true); };
 $('#cardFlip').onclick = flip;
 $('#cardYes').onclick = () => answer(true); $('#cardNo').onclick = () => answer(false);
 $('#shuffleBtn').onclick = () => { if (S && S.i > 0 && S.i < S.ids.length && !confirm('지금 사이클 진행 상황을 버리고 1사이클부터 새로 시작할까요?')) return; newSess(); toast('1사이클 새로 시작'); };
@@ -241,7 +241,7 @@ $('#cycleNextSeg').addEventListener('change', () => { D.cycNext = segVal('#cycle
   const paint = () => {
     card.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)` + base();
     const k = Math.min(Math.abs(dx) / 110, 1);
-    badge.textContent = dx > 0 ? '알아요' : '몰라요'; badge.className = 'swipe-badge ' + (dx > 0 ? 'yes' : 'no'); badge.style.opacity = moved ? k : 0;
+    badge.textContent = dx > 0 ? '알아요' : '몰라요'; badge.className = 'swipe-badge ' + (dx > 0 ? 'yes' : 'no'); badge.style.opacity = moved ? k : 0; $('#pyBtn').style.opacity = moved ? 0 : '';
   };
   card.addEventListener('pointerdown', e => { if (busy || !cur() || e.target.closest('button')) return; drag = true; moved = false; sx = e.clientX; sy = e.clientY; dx = 0; card.setPointerCapture(e.pointerId); card.style.transition = 'none'; });
   card.addEventListener('pointermove', e => { if (!drag) return; dx = e.clientX - sx; if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - sy)) moved = true; if (moved) paint(); });
@@ -254,7 +254,7 @@ $('#cycleNextSeg').addEventListener('change', () => { D.cycNext = segVal('#cycle
       setTimeout(() => { card.style.transition = 'none'; card.style.transform = ''; badge.style.opacity = 0; answer(ok); requestAnimationFrame(() => { card.style.transition = ''; busy = false; }); }, 230);
     } else { card.style.transform = ''; badge.style.opacity = 0; }
   };
-  card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
+  card.addEventListener('pointerup', e => { end(e); $('#pyBtn').style.opacity = ''; }); card.addEventListener('pointercancel', end);
 })();
 
 // ---------- 퀴즈 ----------

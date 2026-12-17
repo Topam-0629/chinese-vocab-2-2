@@ -237,9 +237,11 @@ main{padding-top:10px}
 .cycle-track{height:4px;background:var(--bg3);border-radius:4px;margin-top:10px;overflow:hidden}
 #cycleBar{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
 .card .tag{left:auto;right:22px;text-align:right;max-width:60%}
-.pybtn{position:absolute;top:14px;left:14px;z-index:3;font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--mute);background:rgba(0,0,0,.25);font-family:var(--zh),var(--ko)}
+.pybtn{position:absolute;top:14px;left:14px;z-index:6;transition:opacity .15s;font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--mute);background:rgba(0,0,0,.25);font-family:var(--zh),var(--ko)}
 .pybtn.on{background:#3cffb4;color:#000;border-color:#3cffb4}
 .end-n{font-size:clamp(34px,8vw,52px)}
 .end-s{font-size:18px;margin-top:4px}
 .end-btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
 .card .cp.big{font-size:clamp(38px,9vw,60px);font-weight:500}
+.card-wrap{position:relative;width:min(520px,100%)}
+.card-wrap .card{width:100%}

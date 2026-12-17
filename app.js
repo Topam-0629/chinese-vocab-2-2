@@ -70,6 +70,10 @@ $('#profileForm').addEventListener('submit', e => {
 function login(id) {
   me = profiles.find(p => p.id === id); if (!me) return;
   D = Object.assign(blank(), LS.get('dc_data_' + id, {}));
+  // 중복 정리로 사라진 단어의 기록을 남은 단어로 옮기기
+  const AL = window.VOCAB.alias || {};
+  ['known', 'star', 'py', 'wrong'].forEach(k => Object.keys(D[k] || {}).forEach(old => { const nw = AL[old]; if (!nw) return; if (k === 'wrong') D.wrong[nw] = (D.wrong[nw] || 0) + D.wrong[old]; else D[k][nw] = 1; delete D[k][old]; }));
+  Object.values(D.cyc || {}).forEach(S => ['base', 'ids', 'ok', 'no'].forEach(k => { if (S[k]) S[k] = [...new Set(S[k].map(x => AL[x] || x))]; }));
   LS.set('dc_last', id);
   $('#gate').hidden = true; $('#app').hidden = false;
   $('#meChip').innerHTML = avatar(me) + `<span class="nm">${esc(me.name)}</span>`; avatarFix();

@@ -4,7 +4,7 @@
   --acc:#d4ff3a; --acc2:#ff5a3c; --ch2:#ff7a59; --ch4:#4fd1ff; --ch6:#c38bff; --num:#ffd23f;
   --r:18px;
   --ko:'LINE Seed KR','Pretendard',system-ui,sans-serif;
-  --zh:'Zhuque Fangsong','STFangsong','FangSong','FangSong_GB2312',serif;
+  --zh:'MiSans Medium','PingFang SC','Noto Sans SC',sans-serif;
   --zhlogo:'Noto Sans SC','PingFang SC',sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -246,6 +246,6 @@ main{padding-top:10px}
 .card .cp.big{font-size:clamp(38px,9vw,60px);font-weight:500}
 .card-wrap{position:relative;width:min(520px,100%)}
 .card-wrap .card{width:100%}
-/* 방송체 한자: 굵기 하나(400)만 있음 → 가짜 굵게 끄기 */
+/* 한자: MiSans 중간 굵기 */
 .zh,.w .h,.card .ch,.quiz-q .qh,.dg .zh,.opt .zh{font-weight:400;letter-spacing:0;font-synthesis:none}
 .rule p,.pr .a{font-weight:400}

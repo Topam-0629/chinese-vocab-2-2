@@ -157,32 +157,81 @@ document.addEventListener('click', e => {
 $('#search').addEventListener('input', () => renderList());
 ['#typeSeg', '#statusSeg', '#hideSeg'].forEach(s => $(s).addEventListener('change', renderList));
 
-// ---------- 카드 ----------
-let cScope = 'all', deck = [], ci = 0;
-function initCards() { bindChips($('#cardChips'), () => cScope, v => { cScope = v; buildDeck(); }); buildDeck(); }
-function buildDeck() {
-  const pool = segVal('#cardPoolSeg');
-  deck = shuffle(ALL.filter(w => inScope(w, cScope) && (pool === 'all' || (pool === 'todo' && !D.known[w.id]) || (pool === 'star' && D.star[w.id]) || (pool === 'py' && D.py[w.id]))));
-  ci = 0; showCard();
+// ---------- 카드 (사이클) ----------
+let cScope = 'all', S = null;
+const cur = () => S && S.i < S.ids.length ? byId[S.ids[S.i]] : null;
+function initCards() {
+  bindChips($('#cardChips'), () => cScope, v => { cScope = v; loadSess(); });
+  setSeg('#cycleNextSeg', D.cycNext || 'no');
+  loadSess();
 }
-function showCard() {
-  const card = $('#card'); card.classList.remove('flipped');
-  if (!deck.length || ci >= deck.length) {
-    $('#cardFront').innerHTML = `<div class="cm">${deck.length ? '이 덱 끝! 🎉' : '카드가 없어요'}</div><div class="muted">${deck.length ? '섞기를 누르면 다시 시작해요' : '범위나 조건을 바꿔 보세요'}</div>`;
-    $('#cardBack').innerHTML = ''; $('#cardProgress').textContent = ''; return;
+function poolIds() {
+  const pool = segVal('#cardPoolSeg');
+  return shuffle(ALL.filter(w => inScope(w, cScope) && (pool === 'all' || (pool === 'todo' && !D.known[w.id]) || (pool === 'star' && D.star[w.id]) || (pool === 'py' && D.py[w.id])))).map(w => w.id);
+}
+function loadSess() {
+  D.cyc = D.cyc || {};
+  S = D.cyc[cScope];
+  if (!S) return newSess();
+  ['base', 'ids', 'ok', 'no'].forEach(k => S[k] = (S[k] || []).filter(id => byId[id]));
+  if (S.pool) setSeg('#cardPoolSeg', S.pool);
+  showCard();
+}
+function newSess() {
+  const ids = poolIds();
+  S = D.cyc[cScope] = { n: 1, base: ids, ids, i: 0, ok: [], no: [], mode: 'first', pool: segVal('#cardPoolSeg') };
+  save(); showCard();
+}
+function nextCycle(kind) {
+  let ids = kind === 'no' ? S.no.slice() : S.base.slice();
+  if (!ids.length) { if (kind === 'no') { toast('모르는 카드가 없어서 전체로 돌려요'); ids = S.base.slice(); kind = 'all'; } if (!ids.length) return newSess(); }
+  S = D.cyc[cScope] = { n: S.n + 1, base: S.base, ids: shuffle(ids), i: 0, ok: [], no: [], mode: kind, pool: S.pool };
+  save(); showCard(); toast(`${S.n}사이클 시작 · ${kind === 'no' ? '모르는 것만' : '전체'} ${S.ids.length}장`);
+}
+const MODE_TXT = { first: '처음', all: '전체', no: '모르는 것만' };
+function showCard(keepFlip) {
+  const card = $('#card'); if (!keepFlip) card.classList.remove('flipped');
+  const len = S.ids.length;
+  $('#cycleInfo').innerHTML = `<b>${S.n}사이클</b> · ${MODE_TXT[S.mode] || ''} · <span class="ok">알아요 ${S.ok.length}</span> · <span class="ng">몰라요 ${S.no.length}</span>`;
+  $('#cycleBar').style.width = (len ? S.i / len * 100 : 0) + '%';
+  const w = cur();
+  if (!w) {
+    card.style.setProperty('--cc', 'var(--acc)');
+    const pref = D.cycNext || 'no';
+    $('#cardFront').innerHTML = !len ? `<div class="cm">카드가 없어요</div><div class="muted">범위나 1사이클 조건을 바꿔 보세요</div>` :
+      `<div class="end-n">${S.n}사이클 끝</div><div class="end-s"><span class="ok">알아요 ${S.ok.length}</span> · <span class="ng">몰라요 ${S.no.length}</span></div>
+       <div class="end-btns">${S.no.length ? `<button class="btn ${pref === 'no' ? 'solid' : 'ghost'}" data-cyc="no">모르는 것만 다시 (${S.no.length})</button>` : '<div class="muted">전부 알아요! 🎉</div>'}
+       <button class="btn ${pref === 'all' || !S.no.length ? 'solid' : 'ghost'}" data-cyc="all">전체 다시 (${S.base.length})</button></div>`;
+    $('#cardBack').innerHTML = ''; $('#cardProgress').textContent = len ? 'Enter: 설정한 다음 사이클 시작' : ''; return;
   }
-  const w = deck[ci]; let front = segVal('#cardFrontSeg'); if (D.py[w.id] && front === 'h') front = 'p';
+  let front = segVal('#cardFrontSeg'); if (D.py[w.id] && front === 'h') front = 'p';
   card.style.setProperty('--cc', w.cc);
-  const tag = `<span class="tag">${esc(chOf(w.c).name)} · ${w.pg ? w.pg + '쪽 · ' : ''}${esc(w.sec || '')}${D.py[w.id] ? ' · 병음만' : ''}</span>`;
+  const top = `<button class="pybtn ${D.py[w.id] ? 'on' : ''}" data-py title="병음만 해도 되는 단어로 체크">拼 병음만</button><span class="tag">${esc(chOf(w.c).name)} · ${w.pg ? w.pg + '쪽 · ' : ''}${esc(w.sec || '')}</span>`;
   const H = `<div class="ch">${esc(w.h)}</div>`, P = `<div class="cp">${esc(w.p)}</div>`, M = `<div class="cm">${esc(w.m)}</div>`;
   const F = { h: H, p: P, m: M };
-  $('#cardFront').innerHTML = tag + F[front];
-  $('#cardBack').innerHTML = tag + ['h', 'p', 'm'].filter(f => f !== front).map(f => F[f]).join('');
-  $('#cardProgress').textContent = `${ci + 1} / ${deck.length}`;
+  $('#cardFront').innerHTML = top + (front === 'p' ? `<div class="cp big">${esc(w.p)}</div>` : F[front]);
+  $('#cardBack').innerHTML = top + ['h', 'p', 'm'].filter(f => f !== front).map(f => F[f]).join('');
+  $('#cardProgress').textContent = `${S.i + 1} / ${len}`;
 }
-const flip = () => { $('#card').classList.toggle('flipped'); if ($('#card').classList.contains('flipped') && deck[ci]) say(deck[ci].h); };
-const answer = ok => { const w = deck[ci]; if (!w) return; if (ok) D.known[w.id] = 1; else { delete D.known[w.id]; D.wrong[w.id] = (D.wrong[w.id] || 0) + 1; } save(); ci++; showCard(); };
+const flip = () => { if (!cur()) return; $('#card').classList.toggle('flipped'); if ($('#card').classList.contains('flipped')) say(cur().h); };
+const answer = ok => {
+  const w = cur(); if (!w) return;
+  if (ok) D.known[w.id] = 1; else { delete D.known[w.id]; D.wrong[w.id] = (D.wrong[w.id] || 0) + 1; }
+  (ok ? S.ok : S.no).push(w.id); S.i++;
+  if (S.i >= S.ids.length) { D.cycHist = D.cycHist || []; D.cycHist.unshift({ d: Date.now(), scope: cScope, n: S.n, mode: S.mode, ok: S.ok.length, no: S.no.length }); D.cycHist = D.cycHist.slice(0, 50); }
+  save(); showCard();
+};
+$('#card').addEventListener('click', e => {
+  const py = e.target.closest('[data-py]');
+  if (py) { const w = cur(); if (!w) return; D.py[w.id] ? delete D.py[w.id] : D.py[w.id] = 1; save(); toast(D.py[w.id] ? `${w.h} → 병음만 해도 됨` : `${w.h} → 한자도 외우기`); showCard(true); return; }
+  const c = e.target.closest('[data-cyc]'); if (c) nextCycle(c.dataset.cyc);
+});
 $('#cardFlip').onclick = flip;
+$('#cardYes').onclick = () => answer(true); $('#cardNo').onclick = () => answer(false);
+$('#shuffleBtn').onclick = () => { if (S && S.i > 0 && S.i < S.ids.length && !confirm('지금 사이클 진행 상황을 버리고 1사이클부터 새로 시작할까요?')) return; newSess(); toast('1사이클 새로 시작'); };
+$('#cardFrontSeg').addEventListener('change', () => showCard());
+$('#cardPoolSeg').addEventListener('change', () => { if (S && S.i > 0 && S.i < S.ids.length && !confirm('1사이클 조건을 바꾸면 새로 시작해요. 진행 중인 사이클을 버릴까요?')) { setSeg('#cardPoolSeg', S.pool); return; } newSess(); });
+$('#cycleNextSeg').addEventListener('change', () => { D.cycNext = segVal('#cycleNextSeg'); save(); if (!cur()) showCard(); });
 // 스와이프: 오른쪽 = 알아요, 왼쪽 = 몰라요, 탭 = 뒤집기
 (() => {
   const card = $('#card'), stage = $('.card-stage');
@@ -194,11 +243,11 @@ $('#cardFlip').onclick = flip;
     const k = Math.min(Math.abs(dx) / 110, 1);
     badge.textContent = dx > 0 ? '알아요' : '몰라요'; badge.className = 'swipe-badge ' + (dx > 0 ? 'yes' : 'no'); badge.style.opacity = moved ? k : 0;
   };
-  card.addEventListener('pointerdown', e => { if (busy || !deck[ci]) return; drag = true; moved = false; sx = e.clientX; sy = e.clientY; dx = 0; card.setPointerCapture(e.pointerId); card.style.transition = 'none'; });
+  card.addEventListener('pointerdown', e => { if (busy || !cur() || e.target.closest('button')) return; drag = true; moved = false; sx = e.clientX; sy = e.clientY; dx = 0; card.setPointerCapture(e.pointerId); card.style.transition = 'none'; });
   card.addEventListener('pointermove', e => { if (!drag) return; dx = e.clientX - sx; if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - sy)) moved = true; if (moved) paint(); });
   const end = () => {
     if (!drag) return; drag = false; card.style.transition = '';
-    if (!moved) { card.style.transform = ''; badge.style.opacity = 0; if (deck[ci]) flip(); else buildDeck(); return; }
+    if (!moved) { card.style.transform = ''; badge.style.opacity = 0; flip(); return; }
     if (Math.abs(dx) > 90) {
       busy = true; const ok = dx > 0;
       card.style.transition = 'transform .25s ease-out'; card.style.transform = `translateX(${ok ? 700 : -700}px) rotate(${ok ? 30 : -30}deg)` + base();
@@ -207,10 +256,6 @@ $('#cardFlip').onclick = flip;
   };
   card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
 })();
-$('#cardYes').onclick = () => answer(true); $('#cardNo').onclick = () => answer(false);
-$('#shuffleBtn').onclick = buildDeck;
-$('#cardFrontSeg').addEventListener('change', showCard);
-$('#cardPoolSeg').addEventListener('change', buildDeck);
 
 // ---------- 퀴즈 ----------
 let qScope = 'all', Q = null;
@@ -351,6 +396,8 @@ function renderMe() {
   const stat = (lab, a, b, cc) => `<div class="stat" style="--cc:${cc}"><div class="lab">${lab}</div><div class="val">${a}<small> / ${b}</small></div><div class="bar"><i style="width:${b ? a / b * 100 : 0}%"></i></div></div>`;
   $('#statGrid').innerHTML = stat('전체 외움', k, ALL.length, 'var(--acc)') + CH.map(c => stat(c.name, c.words.filter(w => D.known[w.id]).length, c.words.length, c.color)).join('') + stat('숫자 퀴즈 정답', D.num.right, D.num.total, 'var(--num)');
   $('#history').innerHTML = D.hist.length ? D.hist.slice(0, 12).map(h => `<div class="hrow"><b>${h.right}/${h.total} · ${Math.round(h.right / h.total * 100)}점</b><span>${esc(MODE_NAME[h.mode] || '')} · ${h.scope === 'all' ? '전체' : esc(chOf(h.scope)?.name || '')} · ${new Date(h.d).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></div>`).join('') : '<p class="muted">아직 퀴즈 기록이 없어요</p>';
+  const ch = D.cycHist || [];
+  $('#cycHistory').innerHTML = ch.length ? ch.slice(0, 12).map(h => `<div class="hrow"><b>${h.n}사이클 · 알아요 ${h.ok} / 몰라요 ${h.no}</b><span>${h.scope === 'all' ? '전체' : esc(chOf(h.scope)?.name || '')} · ${MODE_TXT[h.mode] || ''} · ${new Date(h.d).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></div>`).join('') : '<p class="muted">아직 끝낸 카드 사이클이 없어요</p>';
   const wr = Object.entries(D.wrong).filter(([id]) => byId[id]).sort((a, b) => b[1] - a[1]).slice(0, 24).map(([id]) => byId[id]);
   $('#wrongList').innerHTML = wr.length ? wr.map(w => wordCard(w)).join('') : '<div class="empty">틀린 단어가 없어요</div>';
 }
@@ -363,7 +410,7 @@ $('#importFile').onchange = async e => { try { const j = JSON.parse(await e.targ
 document.addEventListener('keydown', e => {
   if (e.target.matches('input,textarea') || $('#app').hidden) return;
   if (!$('#view-cards').hidden) {
-    if (e.key === ' ') { e.preventDefault(); flip(); } else if (e.key === 'ArrowRight') answer(true); else if (e.key === 'ArrowLeft') answer(false);
+    if (e.key === ' ') { e.preventDefault(); flip(); } else if (e.key === 'ArrowRight') answer(true); else if (e.key === 'ArrowLeft') answer(false); else if (e.key === 'Enter' && !cur() && S && S.ids.length) nextCycle(D.cycNext || 'no');
   } else if (!$('#view-quiz').hidden && Q && /^[1-4]$/.test(e.key)) choose(+e.key - 1);
   else if (!$('#view-num').hidden && /^[1-4]$/.test(e.key)) $$('#numOpts .opt')[+e.key - 1]?.click();
 });

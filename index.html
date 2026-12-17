@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div class="grain"></div>
@@ -103,14 +103,23 @@
           <button data-v="p">앞면: 병음</button>
           <button data-v="m">앞면: 뜻</button>
         </div>
+      </div>
+      <div class="row wrap center">
         <div class="seg" id="cardPoolSeg">
-          <button data-v="todo" class="on">안 외운 것만</button>
-          <button data-v="all">전부</button>
+          <span class="seg-in">1사이클</span>
+          <button data-v="all" class="on">전부</button>
+          <button data-v="todo">안 외운 것만</button>
           <button data-v="star">별표만</button>
           <button data-v="py">병음만 체크</button>
         </div>
-        <button class="btn ghost small" id="shuffleBtn">섞기</button>
+        <div class="seg" id="cycleNextSeg">
+          <span class="seg-in">다음 사이클</span>
+          <button data-v="no" class="on">모르는 것만</button>
+          <button data-v="all">전체</button>
+        </div>
+        <button class="btn ghost small" id="shuffleBtn">처음부터 새로</button>
       </div>
+      <div class="cycle-head"><p id="cycleInfo"></p><div class="cycle-track"><i id="cycleBar"></i></div></div>
       <div class="card-stage">
         <div class="card" id="card" tabindex="0">
           <div class="card-face front" id="cardFront"></div>
@@ -190,6 +199,8 @@
     <section class="view" id="view-me" hidden>
       <div class="me-head" id="meHead"></div>
       <div class="stat-grid" id="statGrid"></div>
+      <h3 class="sub">카드 사이클 기록</h3>
+      <div id="cycHistory" class="history"></div>
       <h3 class="sub">퀴즈 기록</h3>
       <div id="history" class="history"></div>
       <h3 class="sub">자주 틀린 단어</h3>
@@ -207,7 +218,7 @@
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="words.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="words.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

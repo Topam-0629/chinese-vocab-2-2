@@ -174,8 +174,9 @@ function showCard() {
   card.style.setProperty('--cc', w.cc);
   const tag = `<span class="tag">${esc(chOf(w.c).name)} · ${w.pg ? w.pg + '쪽 · ' : ''}${esc(w.sec || '')}</span>`;
   const H = `<div class="ch">${esc(w.h)}</div>`, P = `<div class="cp">${esc(w.p)}</div>`, M = `<div class="cm">${esc(w.m)}</div>`;
-  $('#cardFront').innerHTML = tag + (front === 'h' ? H : M);
-  $('#cardBack').innerHTML = tag + (front === 'h' ? P + M : H + P);
+  const F = { h: H, p: P, m: M };
+  $('#cardFront').innerHTML = tag + F[front];
+  $('#cardBack').innerHTML = tag + ['h', 'p', 'm'].filter(f => f !== front).map(f => F[f]).join('');
   $('#cardProgress').textContent = `${ci + 1} / ${deck.length}`;
 }
 const flip = () => { $('#card').classList.toggle('flipped'); if ($('#card').classList.contains('flipped') && deck[ci]) say(deck[ci].h); };
@@ -192,36 +193,46 @@ function initQuiz() {
   bindChips($('#quizChips'), () => qScope, v => qScope = v);
   if (!Q) { $('#quizSetup').hidden = false; $('#quizRun').hidden = true; $('#quizDone').hidden = true; }
 }
-const MODES = ['h2m', 'm2h', 'h2p', 'p2h'];
-const MODE_NAME = { h2m: '한자 → 뜻', m2h: '뜻 → 한자', h2p: '한자 → 병음', p2h: '병음 → 한자', mix: '섞어서' };
+const FN = { h: '한자', p: '병음', m: '뜻', pm: '병음+뜻', x: '무작위' };
+const MODE_NAME = new Proxy({}, { get: (_, k) => { const [a, b] = String(k).split('2'); return b ? `${FN[a] || a} → ${FN[b] || b}` : (k === 'mix' ? '섞어서' : ''); } });
+const val = (w, f) => f === 'pm' ? (w.p ? w.p + ' · ' : '') + w.m : w[f];
+const overlaps = (a, b) => a === b || (b === 'pm' && (a === 'p' || a === 'm'));
+function resolve(ask, ans, w) { // 무작위·겹침 처리
+  for (let t = 0; t < 30; t++) {
+    const a = ask === 'x' ? pick(['h', 'p', 'm']) : ask;
+    const b = ans === 'x' ? pick(['h', 'p', 'm', 'pm']) : ans;
+    if (overlaps(a, b)) { if (ask !== 'x' && ans !== 'x') return [a, a === 'h' ? 'm' : 'h']; continue; }
+    if (!w.p && (a === 'p' || b === 'p')) continue;
+    return [a, b];
+  }
+  return ['h', 'm'];
+}
+const modeNote = () => { const a = segVal('#quizAskSeg'), b = segVal('#quizAnsSeg'); $('#quizModeNote').textContent = (a !== 'x' && b !== 'x' && overlaps(a, b)) ? `같은 것끼리는 고를 수 없어 '${FN[a]} → ${FN[a === 'h' ? 'm' : 'h']}'로 진행해요` : `${FN[a]} 보고 → ${FN[b]} 맞히기`; };
+$('#quizAskSeg').addEventListener('change', modeNote); $('#quizAnsSeg').addEventListener('change', modeNote); modeNote();
 $('#quizStart').onclick = () => {
   const pool = ALL.filter(w => inScope(w, qScope));
-  const n = +segVal('#quizLenSeg'), mode = segVal('#quizModeSeg');
+  const n = +segVal('#quizLenSeg'), ask = segVal('#quizAskSeg'), ans = segVal('#quizAnsSeg');
   // 자주 틀린/안 외운 단어 우선
   const sorted = shuffle(pool).sort((a, b) => (D.known[a.id] ? 1 : 0) - (D.known[b.id] ? 1 : 0) || (D.wrong[b.id] || 0) - (D.wrong[a.id] || 0));
-  const items = shuffle(n ? sorted.slice(0, n) : sorted).map(w => {
-    let m = mode === 'mix' ? pick(MODES) : mode;
-    if ((m === 'h2p' || m === 'p2h') && !w.p) m = 'h2m';
-    return { w, m };
-  });
-  Q = { items, i: 0, right: 0, mode, scope: qScope, wrongs: [] };
+  const items = shuffle(n ? sorted.slice(0, n) : sorted).map(w => { const [a, b] = resolve(ask, ans, w); return { w, a, b, m: a + '2' + b }; });
+  Q = { items, i: 0, right: 0, mode: ask + '2' + ans, scope: qScope, wrongs: [] };
   $('#quizSetup').hidden = true; $('#quizDone').hidden = true; $('#quizRun').hidden = false; showQ();
 };
-function options(w, m) {
-  const field = (m === 'h2m') ? 'm' : (m === 'h2p') ? 'p' : 'h';
+function options(w, field, ask) {
   const same = ALL.filter(x => x.c === w.c && x !== w), other = ALL.filter(x => x !== w);
-  const seen = new Set([w[field]]), opts = [w];
-  for (const x of shuffle(same).concat(shuffle(other))) { if (opts.length >= 4) break; if (!x[field] || seen.has(x[field])) continue; seen.add(x[field]); opts.push(x); }
-  return { field, opts: shuffle(opts) };
+  const seen = new Set([val(w, field)]), opts = [w];
+  for (const x of shuffle(same).concat(shuffle(other))) { if (opts.length >= 4) break; const v = val(x, field); if (!v || seen.has(v) || (field.includes('p') && !x.p) || val(x, ask) === val(w, ask) || x.h === w.h) continue; seen.add(v); opts.push(x); }
+  return shuffle(opts);
 }
 function showQ() {
   const it = Q.items[Q.i]; if (!it) return finishQ();
-  const { w, m } = it; const { field, opts } = options(w, m); it.opts = opts; it.field = field; it.done = false;
+  const { w, a, b } = it; const opts = options(w, b, a); it.opts = opts; it.done = false;
   $('#quizBarFill').style.width = (Q.i / Q.items.length * 100) + '%';
-  $('#quizMeta').innerHTML = `<span>${Q.i + 1} / ${Q.items.length} · ${MODE_NAME[m]}</span><span>맞힘 ${Q.right}</span>`;
-  const qa = m === 'h2m' || m === 'h2p' ? `<div class="qh zh">${esc(w.h)}</div>` : m === 'm2h' ? `<div class="qm">${esc(w.m)}</div>` : `<div class="qp">${esc(w.p)}</div>`;
-  $('#quizQ').innerHTML = qa + `<div class="qs">${esc(chOf(w.c).name)}${w.pg ? ' · ' + w.pg + '쪽' : ''}</div>`;
-  $('#quizOpts').innerHTML = opts.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd><span class="${field === 'h' ? 'zh' : ''}">${esc(o[field])}</span></button>`).join('');
+  $('#quizMeta').innerHTML = `<span>${Q.i + 1} / ${Q.items.length} · ${MODE_NAME[it.m]}</span><span>맞힘 ${Q.right}</span>`;
+  const qa = a === 'h' ? `<div class="qh zh">${esc(w.h)}</div>` : a === 'm' ? `<div class="qm">${esc(w.m)}</div>` : `<div class="qp">${esc(w.p)}</div>`;
+  $('#quizQ').innerHTML = qa + `<div class="qs">${esc(chOf(w.c).name)}${w.pg ? ' · ' + w.pg + '쪽' : ''} · ${FN[b]} 고르기</div>`;
+  const show = o => b === 'pm' ? `<span><span class="op">${esc(o.p)}</span><br>${esc(o.m)}</span>` : `<span class="${b === 'h' ? 'zh' : b === 'p' ? 'op' : ''}">${esc(o[b])}</span>`;
+  $('#quizOpts').innerHTML = opts.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd>${show(o)}</button>`).join('');
 }
 $('#quizOpts').onclick = e => { const b = e.target.closest('.opt'); if (b) choose(+b.dataset.i); };
 function choose(i) {

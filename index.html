@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div class="grain"></div>
@@ -99,6 +99,7 @@
       <div class="row wrap center">
         <div class="seg" id="cardFrontSeg">
           <button data-v="h" class="on">앞면: 한자</button>
+          <button data-v="p">앞면: 병음</button>
           <button data-v="m">앞면: 뜻</button>
         </div>
         <div class="seg" id="cardPoolSeg">
@@ -128,13 +129,22 @@
         <h2 class="big">퀴즈</h2>
         <p class="muted">범위와 유형을 고르고 시작하세요. 틀린 단어는 자동으로 '아직'으로 돌아가요.</p>
         <div class="chips" id="quizChips"></div>
-        <div class="seg wide" id="quizModeSeg">
-          <button data-v="h2m" class="on">한자 → 뜻</button>
-          <button data-v="m2h">뜻 → 한자</button>
-          <button data-v="h2p">한자 → 병음</button>
-          <button data-v="p2h">병음 → 한자</button>
-          <button data-v="mix">섞어서</button>
+        <p class="seg-lab">문제로 보여 줄 것</p>
+        <div class="seg wide" id="quizAskSeg">
+          <button data-v="h" class="on">한자</button>
+          <button data-v="p">병음</button>
+          <button data-v="m">뜻</button>
+          <button data-v="x">무작위</button>
         </div>
+        <p class="seg-lab">맞힐 것</p>
+        <div class="seg wide" id="quizAnsSeg">
+          <button data-v="m" class="on">뜻</button>
+          <button data-v="p">병음</button>
+          <button data-v="pm">병음 + 뜻</button>
+          <button data-v="h">한자</button>
+          <button data-v="x">무작위</button>
+        </div>
+        <p class="seg-lab" id="quizModeNote"></p>
         <div class="seg wide" id="quizLenSeg">
           <button data-v="20" class="on">20문제</button>
           <button data-v="40">40문제</button>
@@ -194,7 +204,7 @@
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="words.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="words.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

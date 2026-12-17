@@ -216,3 +216,7 @@ main{padding-top:10px}
   .hero{margin-top:10px}
   .ring-wrap{width:76px;height:76px}
 }
+
+.seg-lab{font-size:13px;color:var(--mute);font-weight:400;margin-bottom:-10px}
+#quizModeNote{margin:0;color:var(--acc)}
+.opt .op{color:var(--acc);font-family:system-ui,sans-serif;font-weight:500}

@@ -21,7 +21,7 @@ let store; try { store = window.localStorage; store.getItem('x'); } catch { cons
 const LS = { get: (k, d) => { try { return JSON.parse(store.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { store.setItem(k, JSON.stringify(v)); } catch {} } };
 let profiles = LS.get('dc_profiles', []);
 let me = null, D = null;
-const blank = () => ({ known: {}, star: {}, wrong: {}, hist: [], num: { right: 0, total: 0 } });
+const blank = () => ({ known: {}, star: {}, py: {}, wrong: {}, hist: [], num: { right: 0, total: 0 } });
 const save = () => { if (me) LS.set('dc_data_' + me.id, D); };
 const avatar = p => {
   const init = esc((p.name || '?').trim().slice(0, 1).toUpperCase());
@@ -118,7 +118,7 @@ function renderList() {
   const type = segVal('#typeSeg'), st = segVal('#statusSeg'), hide = segVal('#hideSeg');
   const ws = ALL.filter(w => inScope(w, listScope)
     && (type === 'all' || (type === 'core') === !!w.core)
-    && (st === 'all' || (st === 'known' && D.known[w.id]) || (st === 'todo' && !D.known[w.id]) || (st === 'star' && D.star[w.id]))
+    && (st === 'all' || (st === 'known' && D.known[w.id]) || (st === 'todo' && !D.known[w.id]) || (st === 'star' && D.star[w.id]) || (st === 'py' && D.py[w.id]))
     && (!q || w.key.includes(q) || (qp && w.key.includes(qp))));
   const scopeW = ALL.filter(w => inScope(w, listScope));
   const k = scopeW.filter(w => D.known[w.id]).length, pct = scopeW.length ? Math.round(k / scopeW.length * 100) : 0;
@@ -127,7 +127,7 @@ function renderList() {
   $('#heroTitle').innerHTML = c ? `<span class="zh">${esc(c.title)}</span>` : '전체 단어';
   $('#ringFg').style.strokeDasharray = `${pct} 100`; $('#ringFg').style.stroke = c ? c.color : 'var(--acc)';
   $('#ringLabel').textContent = pct + '%';
-  $('#count').textContent = `${ws.length}개 표시 · 이 범위 ${k}/${scopeW.length} 외움 · 카드를 누르면 가린 부분이 보여요`;
+  $('#count').textContent = `${ws.length}개 표시 · 이 범위 ${k}/${scopeW.length} 외움 · 拼 = 병음만 해도 되는 단어로 체크`;
   const cov = f => hide === f ? ' cover' : '';
   let html = '', last = '';
   ws.forEach(w => {
@@ -137,10 +137,10 @@ function renderList() {
   $('#list').innerHTML = html || `<div class="empty">조건에 맞는 단어가 없어요</div>`;
 }
 function wordCard(w, cov = () => '') {
-  const meta = [w.pg ? `${w.pg}쪽` : '', w.sec, w.pos].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('') + (w.core ? '' : '<span class="base">문장 속 필수어</span>');
+  const meta = [w.pg ? `${w.pg}쪽` : '', w.sec, w.pos].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('') + (w.core ? '' : '<span class="base">문장 속 필수어</span>') + (D.py[w.id] ? '<span class="pytag">병음만</span>' : '');
   return `<div class="w ${D.known[w.id] ? 'known' : ''}" data-id="${esc(w.id)}" style="--cc:${w.cc}">
     <div class="h zh${cov('h')}">${esc(w.h)}</div>
-    <div class="acts"><button class="ic say" title="발음 듣기">♪</button><button class="ic star ${D.star[w.id] ? 'on' : ''}" title="별표">★</button><button class="ic known ${D.known[w.id] ? 'on' : ''}" title="외움">✓</button></div>
+    <div class="acts"><button class="ic say" title="발음 듣기">♪</button><button class="ic star ${D.star[w.id] ? 'on' : ''}" title="별표">★</button><button class="ic pyonly ${D.py[w.id] ? 'on' : ''}" title="병음만 해도 됨 (퀴즈·카드에서 한자 대신 병음)">拼</button><button class="ic known ${D.known[w.id] ? 'on' : ''}" title="외움">✓</button></div>
     <div class="p${cov('p')}">${esc(w.p)}</div>
     <div class="m${cov('m')}">${esc(w.m)}</div>
     <div class="meta">${meta}</div></div>`;
@@ -150,6 +150,7 @@ document.addEventListener('click', e => {
   const w = byId[card.dataset.id]; if (!w) return;
   const cv = e.target.closest('.cover'); if (cv) { cv.classList.remove('cover'); return; }
   if (e.target.closest('.say')) return say(w.h);
+  if (e.target.closest('.pyonly')) { D.py[w.id] ? delete D.py[w.id] : D.py[w.id] = 1; save(); toast(D.py[w.id] ? `${w.h} → 병음만 해도 됨` : `${w.h} → 한자도 외우기`); if (!$('#view-list').hidden) renderList(); else renderMe(); return; }
   if (e.target.closest('.star')) { D.star[w.id] ? delete D.star[w.id] : D.star[w.id] = 1; save(); e.target.closest('.star').classList.toggle('on'); return; }
   if (e.target.closest('.known')) { D.known[w.id] ? delete D.known[w.id] : D.known[w.id] = 1; save(); if (!$('#view-list').hidden) renderList(); else renderMe(); return; }
 });
@@ -161,7 +162,7 @@ let cScope = 'all', deck = [], ci = 0;
 function initCards() { bindChips($('#cardChips'), () => cScope, v => { cScope = v; buildDeck(); }); buildDeck(); }
 function buildDeck() {
   const pool = segVal('#cardPoolSeg');
-  deck = shuffle(ALL.filter(w => inScope(w, cScope) && (pool === 'all' || (pool === 'todo' && !D.known[w.id]) || (pool === 'star' && D.star[w.id]))));
+  deck = shuffle(ALL.filter(w => inScope(w, cScope) && (pool === 'all' || (pool === 'todo' && !D.known[w.id]) || (pool === 'star' && D.star[w.id]) || (pool === 'py' && D.py[w.id]))));
   ci = 0; showCard();
 }
 function showCard() {
@@ -170,9 +171,9 @@ function showCard() {
     $('#cardFront').innerHTML = `<div class="cm">${deck.length ? '이 덱 끝! 🎉' : '카드가 없어요'}</div><div class="muted">${deck.length ? '섞기를 누르면 다시 시작해요' : '범위나 조건을 바꿔 보세요'}</div>`;
     $('#cardBack').innerHTML = ''; $('#cardProgress').textContent = ''; return;
   }
-  const w = deck[ci], front = segVal('#cardFrontSeg');
+  const w = deck[ci]; let front = segVal('#cardFrontSeg'); if (D.py[w.id] && front === 'h') front = 'p';
   card.style.setProperty('--cc', w.cc);
-  const tag = `<span class="tag">${esc(chOf(w.c).name)} · ${w.pg ? w.pg + '쪽 · ' : ''}${esc(w.sec || '')}</span>`;
+  const tag = `<span class="tag">${esc(chOf(w.c).name)} · ${w.pg ? w.pg + '쪽 · ' : ''}${esc(w.sec || '')}${D.py[w.id] ? ' · 병음만' : ''}</span>`;
   const H = `<div class="ch">${esc(w.h)}</div>`, P = `<div class="cp">${esc(w.p)}</div>`, M = `<div class="cm">${esc(w.m)}</div>`;
   const F = { h: H, p: P, m: M };
   $('#cardFront').innerHTML = tag + F[front];
@@ -238,7 +239,7 @@ $('#quizStart').onclick = () => {
   const n = +segVal('#quizLenSeg'), ask = segVal('#quizAskSeg'), ans = segVal('#quizAnsSeg');
   // 자주 틀린/안 외운 단어 우선
   const sorted = shuffle(pool).sort((a, b) => (D.known[a.id] ? 1 : 0) - (D.known[b.id] ? 1 : 0) || (D.wrong[b.id] || 0) - (D.wrong[a.id] || 0));
-  const items = shuffle(n ? sorted.slice(0, n) : sorted).map(w => { const [a, b] = resolve(ask, ans, w); return { w, a, b, m: a + '2' + b }; });
+  const items = shuffle(n ? sorted.slice(0, n) : sorted).map(w => { let [a, b] = resolve(ask, ans, w); if (D.py[w.id] && w.p) { if (a === 'h') a = 'p'; if (b === 'h') b = 'p'; if (a === 'p' && (b === 'p' || b === 'pm')) b = 'm'; if (a === b) a = 'p'; } return { w, a, b, m: a + '2' + b }; });
   Q = { items, i: 0, right: 0, mode: ask + '2' + ans, scope: qScope, wrongs: [] };
   $('#quizSetup').hidden = true; $('#quizDone').hidden = true; $('#quizRun').hidden = false; showQ();
 };

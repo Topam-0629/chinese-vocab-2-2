@@ -181,7 +181,31 @@ function showCard() {
 }
 const flip = () => { $('#card').classList.toggle('flipped'); if ($('#card').classList.contains('flipped') && deck[ci]) say(deck[ci].h); };
 const answer = ok => { const w = deck[ci]; if (!w) return; if (ok) D.known[w.id] = 1; else { delete D.known[w.id]; D.wrong[w.id] = (D.wrong[w.id] || 0) + 1; } save(); ci++; showCard(); };
-$('#card').onclick = flip; $('#cardFlip').onclick = flip;
+$('#cardFlip').onclick = flip;
+// 스와이프: 오른쪽 = 알아요, 왼쪽 = 몰라요, 탭 = 뒤집기
+(() => {
+  const card = $('#card'), stage = $('.card-stage');
+  const badge = document.createElement('div'); badge.className = 'swipe-badge'; stage.appendChild(badge);
+  let sx = 0, sy = 0, dx = 0, drag = false, moved = false, busy = false;
+  const base = () => card.classList.contains('flipped') ? ' rotateY(180deg)' : '';
+  const paint = () => {
+    card.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)` + base();
+    const k = Math.min(Math.abs(dx) / 110, 1);
+    badge.textContent = dx > 0 ? '알아요' : '몰라요'; badge.className = 'swipe-badge ' + (dx > 0 ? 'yes' : 'no'); badge.style.opacity = moved ? k : 0;
+  };
+  card.addEventListener('pointerdown', e => { if (busy || !deck[ci]) return; drag = true; moved = false; sx = e.clientX; sy = e.clientY; dx = 0; card.setPointerCapture(e.pointerId); card.style.transition = 'none'; });
+  card.addEventListener('pointermove', e => { if (!drag) return; dx = e.clientX - sx; if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - sy)) moved = true; if (moved) paint(); });
+  const end = () => {
+    if (!drag) return; drag = false; card.style.transition = '';
+    if (!moved) { card.style.transform = ''; badge.style.opacity = 0; if (deck[ci]) flip(); else buildDeck(); return; }
+    if (Math.abs(dx) > 90) {
+      busy = true; const ok = dx > 0;
+      card.style.transition = 'transform .25s ease-out'; card.style.transform = `translateX(${ok ? 700 : -700}px) rotate(${ok ? 30 : -30}deg)` + base();
+      setTimeout(() => { card.style.transition = 'none'; card.style.transform = ''; badge.style.opacity = 0; answer(ok); requestAnimationFrame(() => { card.style.transition = ''; busy = false; }); }, 230);
+    } else { card.style.transform = ''; badge.style.opacity = 0; }
+  };
+  card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
+})();
 $('#cardYes').onclick = () => answer(true); $('#cardNo').onclick = () => answer(false);
 $('#shuffleBtn').onclick = buildDeck;
 $('#cardFrontSeg').addEventListener('change', showCard);
